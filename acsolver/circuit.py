@@ -30,41 +30,43 @@ class Circuit:
         self.isrc.append((src, dst, complex(i)))
         return self
 
-    def _nodes(self) -> int:
-        all_nodes = [n for a, b, _ in self.imps + self.vsrc + self.isrc for n in (a, b)]
-        return max(all_nodes, default=0)
+    def _node_index(self) -> dict[int, int]:
+        """Map each non-ground node label to a matrix row (labels need not be contiguous)."""
+        labels = sorted({n for a, b, _ in self.imps + self.vsrc + self.isrc for n in (a, b)} - {0})
+        return {label: k for k, label in enumerate(labels)}
 
     def solve(self):
         """Return (node_voltages dict incl. ground=0, vsource_currents list)."""
-        n, m = self._nodes(), len(self.vsrc)
+        idx = self._node_index()
+        n, m = len(idx), len(self.vsrc)
         size = n + m
         A = np.zeros((size, size), dtype=complex)
         rhs = np.zeros(size, dtype=complex)
 
         for a, b, z in self.imps:
             y = 1 / z
-            for p, q, s in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
+            for p, q, sign in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
                 if p and q:
-                    A[p - 1, q - 1] += s * y
+                    A[idx[p], idx[q]] += sign * y
 
         for k, (plus, minus, v) in enumerate(self.vsrc):
             row = n + k
             if plus:
-                A[plus - 1, row] += 1
-                A[row, plus - 1] += 1
+                A[idx[plus], row] += 1
+                A[row, idx[plus]] += 1
             if minus:
-                A[minus - 1, row] -= 1
-                A[row, minus - 1] -= 1
+                A[idx[minus], row] -= 1
+                A[row, idx[minus]] -= 1
             rhs[row] = v
 
         for src, dst, i in self.isrc:
             if dst:
-                rhs[dst - 1] += i
+                rhs[idx[dst]] += i
             if src:
-                rhs[src - 1] -= i
+                rhs[idx[src]] -= i
 
         x = np.linalg.solve(A, rhs)
-        volts = {0: 0j, **{i + 1: x[i] for i in range(n)}}
+        volts = {0: 0j, **{label: x[k] for label, k in idx.items()}}
         return volts, list(x[n:])
 
     def voltage(self, a: int, b: int = 0) -> complex:

@@ -1,7 +1,7 @@
 [project]
 name = "ac-circuit-toolkit"
-version = "0.1.0"
-description = "Small Python toolkit for phasor-based AC circuit analysis (impedance, nodal analysis, Thevenin/Norton, complex power)."
+version = "0.2.0"
+description = "Small Python toolkit for phasor-based AC circuit analysis (impedance, nodal and mesh analysis, Thevenin/Norton, complex power)."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
